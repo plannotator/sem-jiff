@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.5
+
+Second-opinion links draw as a band, and say who made them.
+
+- An extract or inline that only the second opinion accepted, with no statement of the helper pairing a lost one,
+  had an empty side on its moved span, so a viewer could draw only thin connectors to the call. Its moved span now
+  covers the block of code the caller lost, with one block line pair to the helper's body. Statements edited in
+  place stay out of the block; they keep their own edit. The lost lines are the extract's, not plain deletions.
+- Every `extractedFunction` and `inlinedFunction` operation carries `decidedBy`: `'rules'`, `'learned'` or
+  `'secondOpinion'`, so a viewer can show a model's link apart from the engine's. Additive: no other field changes.
+
 ## 0.2.4
 
 A line is never claimed by two operations. Since 0.2.0, an operation that lost a line to an earlier one kept that line

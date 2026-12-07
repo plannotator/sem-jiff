@@ -89,6 +89,11 @@ const secondOpinion = jevOpinion({ apiKey, tieBreaker: { ask: clefScore({ accoun
 About $0.0004 per 500-line change with Jev. Answers are remembered, so opening the same diff again
 costs nothing. More in [docs/usage.md](docs/usage.md#second-opinion-power-up).
 
+Every extract or inline says who accepted it in `decidedBy` (`'rules'`, `'learned'` or `'secondOpinion'`), so a
+viewer can show a model's link apart from the engine's. When the model accepts a candidate whose statements pair
+with nothing, the moved span covers the block of code the caller lost (statements edited in place stay out), so it
+still draws as one band, from that block to the helper's body.
+
 ## How it compares
 
 <picture>

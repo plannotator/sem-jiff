@@ -17,7 +17,7 @@ interface OperationSymbol {
   container?: string; // enclosing declarations, outermost first, joined with "." ("Greeter", "User.Companion")
 }
 
-type SemDiffOperation = SemanticDiffOperation & { symbol?: OperationSymbol };
+type SemDiffOperation = SemanticDiffOperation & { symbol?: OperationSymbol; decidedBy?: 'rules' | 'learned' | 'secondOpinion' };
 ```
 
 **When the engine is unsure which declaration an operation is about, it leaves `symbol` out.** A wrong name is

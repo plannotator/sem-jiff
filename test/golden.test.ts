@@ -29,10 +29,11 @@ function applyErrata(expected: unknown) {
 
 test('matches Pierre fixture op-inlined-function-nested exactly (one documented erratum)', async () => {
   const ops = await semanticDiff(fixture.language, fixture.oldContents, fixture.newContents);
-  // `symbol` is ours, on top of Pierre's operation shape (docs/symbols.md): compared on its own.
+  // `symbol` and `decidedBy` are ours, on top of Pierre's operation shape (docs/symbols.md): compared on their own.
   const symbols = ops.map((o) => o.symbol);
-  assert.deepStrictEqual(ops.map(({ symbol, ...pierre }) => pierre), applyErrata(fixture.expected));
+  assert.deepStrictEqual(ops.map(({ symbol, decidedBy, ...pierre }) => pierre), applyErrata(fixture.expected));
   assert.deepStrictEqual(symbols, [{ name: 'cartItemTotal', kind: 'function' }]);
+  assert.deepStrictEqual(ops.map((o) => o.decidedBy), ['rules']);
 });
 
 test('is deterministic', async () => {

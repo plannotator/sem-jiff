@@ -19,5 +19,11 @@ export interface OperationSymbol {
   container?: string;
 }
 
-/** An operation as semanticDiffFile returns it: Pierre's operation plus the optional symbol. */
-export type SemDiffOperation = SemanticDiffOperation & { symbol?: OperationSymbol };
+/**
+ * Who accepted an extract or inline: the engine's own rules, the learned check, or a second opinion
+ * (a decision model). Set on extractedFunction and inlinedFunction operations only.
+ */
+export type DecidedBy = 'rules' | 'learned' | 'secondOpinion';
+
+/** An operation as semanticDiffFile returns it: Pierre's operation plus the optional symbol and, for an extract or inline, who decided it. */
+export type SemDiffOperation = SemanticDiffOperation & { symbol?: OperationSymbol; decidedBy?: DecidedBy };

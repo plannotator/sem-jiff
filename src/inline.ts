@@ -12,6 +12,7 @@ import { likelyMoved, probabilityMoved, type Evidence } from './classifier.ts';
 import { currentSetup, flags, rule, trial, type Candidate } from './runtime.ts';
 import { pairFunctions } from './pairing.ts';
 import type { SemanticDiffLineRange, SemanticDiffOperation } from './pierre-types.ts';
+import type { DecidedBy } from './symbol-types.ts';
 import {
   allStatements,
   callsTo,
@@ -547,13 +548,14 @@ export function detectInlined(
       if (!found && ev && secondOpinion) found = bySecondOpinion(c, ev, secondOpinion);
       if (!found) continue;
       const { pairs, replacement } = found;
-      if (oneToOne) accepted.push({ c, pairs, replacement, order: accepted.length });
-      else ops.push(buildOperation({ helper, calls, ret: c.ret, pairs, replacement, oldLines }));
+      const by = found.by ?? 'rules';
+      if (oneToOne) accepted.push({ c, pairs, replacement, by, order: accepted.length });
+      else ops.push(buildOperation({ helper, calls, ret: c.ret, pairs, replacement, by, oldLines }));
     }
     if (seen && !seen.candidates)
       why(helper.name, seen.stillCalled ? 'not a candidate: callers still call it' : seen.calledByUnpaired ? "not a candidate: its callers have no counterpart on the other side" : 'not a candidate: no call to it found');
   }
-  if (oneToOne) for (const a of assignEvidence(accepted)) ops.push(buildOperation({ helper: a.c.helper, calls: a.c.calls, ret: a.c.ret, pairs: a.pairs, replacement: a.replacement, oldLines }));
+  if (oneToOne) for (const a of assignEvidence(accepted)) ops.push(buildOperation({ helper: a.c.helper, calls: a.c.calls, ret: a.c.ret, pairs: a.pairs, replacement: a.replacement, by: a.by, oldLines }));
   return ops;
 }
 
@@ -567,7 +569,7 @@ function unreadable(n: Node): boolean {
   return false;
 }
 
-type Accepted = { c: Case; pairs: Pair[]; replacement: Node | null; order: number };
+type Accepted = { c: Case; pairs: Pair[]; replacement: Node | null; by: DecidedBy; order: number };
 
 /**
  * Trial XI_EVIDENCE: one piece of evidence backs one operation. A statement of the caller's other version, the
@@ -602,7 +604,7 @@ function assignEvidence(cands: Accepted[]): Accepted[] {
 }
 
 type Pair = { a: Node; b: Node; similarity: number };
-type Found = { pairs: Pair[]; replacement: Node | null };
+type Found = { pairs: Pair[]; replacement: Node | null; by?: DecidedBy };
 
 /** One helper and one caller that lost its calls to it (gained them, for an extract): what every rule judges. */
 interface Case {
@@ -714,7 +716,7 @@ function byLearnedCheck(c: Case, ev: ReturnType<typeof evidence>): Found | null 
   const strict = pairs.some((p) => p.similarity >= options.statementSimilarity);
   if (!ev.numbers.oneLine && strict && pairs.reduce((n, p) => n + tokens(p.a).length, 0) >= LEARNED_MIN_TOKENS) {
     why(helper.name, `accepted by the learned check (p=${probabilityMoved(ev.numbers).toFixed(3)})`);
-    return { pairs, replacement: null };
+    return { pairs, replacement: null, by: 'learned' };
   }
   return null;
 }
@@ -736,9 +738,48 @@ function bySecondOpinion(c: Case, ev: ReturnType<typeof evidence>, ask: (candida
   if (copied) why(helper.name, 'second opinion skipped: the helper\'s code is still in the caller');
   if (!copied && ask({ kind, helper: helper.name, caller: caller.name, code })) {
     why(helper.name, 'accepted by the second opinion');
-    return { pairs: ev.loose, replacement: null };
+    // With no statement pair to show, show the block the model's yes is about: the code the caller lost.
+    return { pairs: ev.loose.length ? ev.loose : lostBlock(c), replacement: null, by: 'secondOpinion' };
   }
   return null;
+}
+
+/** A lost statement this close to one of the caller's own changed statements was edited in place, not moved. */
+const IN_PLACE_SIMILARITY = 0.6;
+
+/**
+ * The code the caller lost (gained, for an extract) as one block, for a candidate accepted without statement pairs:
+ * its first and last statements, paired with the helper's first and last (similarity 0: shown, not evidence).
+ * Statements edited in place stay out (they belong to their own edit). Of the runs of adjacent lost statements,
+ * the one most like the helper; none when nothing of the helper is in it.
+ */
+function lostBlock(c: Case): Pair[] {
+  const { caller, callerNew, calls, fresh, stmts, cfg } = c;
+  const own = changedCallerStatements(caller, callerNew, calls, cfg);
+  const lost = new Set(
+    outermost(fresh).filter((s) => {
+      const t = tokens(s);
+      return !own.some((o) => dice(o, t) >= IN_PLACE_SIMILARITY);
+    })
+  );
+  const runs: Node[][] = [];
+  let run: Node[] = [];
+  for (const s of outermost(allStatements(callerNew.body, cfg)).sort((x, y) => x.startIndex - y.startIndex)) {
+    if (lost.has(s)) run.push(s);
+    else if (run.length) { runs.push(run); run = []; }
+  }
+  if (run.length) runs.push(run);
+  const helperToks = stmts.flatMap(tokens);
+  let best: Node[] = [];
+  let bestScore = 0;
+  for (const r of runs) {
+    const score = dice(helperToks, r.flatMap(tokens));
+    if (score > bestScore) { best = r; bestScore = score; }
+  }
+  if (!best.length) return [];
+  const first = best[0]!;
+  const last = best.at(-1)!;
+  return [{ a: stmts[0]!, b: first, similarity: 0 }, ...(last !== first ? [{ a: stmts.at(-1)!, b: last, similarity: 0 }] : [])];
 }
 
 
@@ -845,7 +886,7 @@ const ALIGN_SHARE = 0.6;
  * shape on the way (`x = A` in an if/else chain became `return A`), but not
  * scattered common tokens. The body span runs across the fresh statements touched.
  */
-function alignedTokens(stmts: Node[], fresh: Node[], helperName: string, side: Node, other: Node, helper: Node): { pairs: Array<{ a: Node; b: Node; similarity: number }>; replacement: null } | null {
+function alignedTokens(stmts: Node[], fresh: Node[], helperName: string, side: Node, other: Node, helper: Node): Found | null {
   const top = outermost(fresh);
   if (!stmts.length || !top.length) return null;
   // A piece the caller's other version holds as often as this one did not move: a changed
@@ -898,9 +939,10 @@ function buildOperation(args: {
   ret: Node | null;
   pairs: Array<{ a: Node; b: Node }>;
   replacement: Node | null;
+  by: DecidedBy;
   oldLines: string[];
-}): SemanticDiffOperation {
-  const { helper, calls, ret, pairs, replacement, oldLines } = args;
+}): SemanticDiffOperation & { decidedBy: DecidedBy } {
+  const { helper, calls, ret, pairs, replacement, by, oldLines } = args;
   const call = calls[0]!;
   const first = helper.statements[0]!;
   const lastStmt = helper.statements.at(-1)!;
@@ -963,5 +1005,5 @@ function buildOperation(args: {
   if (replacement && CALL >= 0) added.push({ start: startLine(replacement), end: endLine(replacement), spanIndex: CALL });
 
   const byStart = (a: SemanticDiffLineRange, b: SemanticDiffLineRange) => a.start - b.start;
-  return { type: 'inlinedFunction', spans, lines: { old: old.sort(byStart), new: added.sort(byStart) } };
+  return { type: 'inlinedFunction', spans, lines: { old: old.sort(byStart), new: added.sort(byStart) }, decidedBy: by };
 }

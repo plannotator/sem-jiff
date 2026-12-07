@@ -17,7 +17,7 @@ import type { SemDiffOperation } from './symbol-types.ts';
 
 export type { SemanticDiffFold, SemanticDiffOperation } from './pierre-types.ts';
 export { languageForPath, type LanguageId } from './languages.ts';
-export type { OperationSymbol, SemDiffOperation, SymbolKind } from './symbol-types.ts';
+export type { DecidedBy, OperationSymbol, SemDiffOperation, SymbolKind } from './symbol-types.ts';
 export { configure, type Candidate, type SemDiffSetup, type WasmSource } from './runtime.ts';
 export { reviewSummary, READ_KINDS, SKIM_KINDS, type ReviewSummary } from './summary.ts';
 import type { Candidate } from './runtime.ts';

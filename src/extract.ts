@@ -7,6 +7,7 @@ import type { Node } from 'web-tree-sitter';
 import { detectInlined, DEFAULT_INLINE_OPTIONS, type InlineOptions } from './inline.ts';
 import type { LanguageConfig } from './parse.ts';
 import type { SemanticDiffOperation, SemanticDiffSpan } from './pierre-types.ts';
+import type { SemDiffOperation } from './symbol-types.ts';
 
 function mirrorSpan(s: SemanticDiffSpan): SemanticDiffSpan {
   // Role and kind are copied from a valid span, so their pairing (kind only on
@@ -34,5 +35,6 @@ export function detectExtracted(
     type: 'extractedFunction',
     spans: op.spans.map(mirrorSpan),
     lines: { old: op.lines.new, new: op.lines.old },
+    ...((op as SemDiffOperation).decidedBy ? { decidedBy: (op as SemDiffOperation).decidedBy } : {}),
   }));
 }
