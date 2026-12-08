@@ -57,7 +57,7 @@ function nameOf(d: Declaration, cfg: LanguageConfig): { name: string; receiver?:
       return dot > 0 ? { name: raw.slice(dot + 1), receiver: raw.slice(0, dot) } : { name: raw };
     }
     case 'go': {
-      const m = raw.match(/^\(\s*\*?\s*([A-Za-z_]\w*)[^)]*\)\.(.+)$/);
+      const m = raw.match(/^\(\s*\*?\s*([\p{L}_][\p{L}\p{Nd}_]*)[^)]*\)\.(.+)$/u);
       return m ? { name: m[2]!, receiver: m[1]! } : { name: raw };
     }
     case 'php':

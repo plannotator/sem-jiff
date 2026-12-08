@@ -222,6 +222,15 @@
   ]
  },
  {
+  "id": "sym-go-edit-unicode-receiver",
+  "language": "go",
+  "file": "calc.go",
+  "title": "a method edit retains its Unicode receiver name",
+  "old": "package calc\n\ntype حاسب struct{}\n\nfunc (c *حاسب) two(a int) int {\n\tb := a * 2\n\treturn b + 2\n}\n",
+  "new": "package calc\n\ntype حاسب struct{}\n\nfunc (c *حاسب) two(a int) int {\n\tb := a * 2\n\treturn b + 20\n}\n",
+  "expect": [{"type": "edited", "symbol": {"name": "two", "kind": "method", "container": "حاسب"}}]
+ },
+ {
   "id": "sym-go-edit",
   "language": "go",
   "file": "calc.go",
