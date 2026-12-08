@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.6
+
+A function moved and renamed is reported as the move again when it is exactly as long as the declarations it passed.
+0.2.4 made the line diff follow the structure pass's choice of what stayed in place; on an exact tie of lines that
+choice could keep the renamed pair in place, so `def alpha` moved below `beta` and `gamma` and renamed `first` came
+back as `beta` and `gamma` moved plus a one-line edit, and the rename was lost.
+
+- On a tie of lines, declarations under their own names stay in place and the renamed one is the move (rule
+  `RENAME_LOSES_TIES`). Only exact ties that involve a renamed pair change.
+- On the comparison set (3,953 changes, `harness/compare/`) 4 changes differ from 0.2.5, all such ties; lines left to
+  read go from 400 to 399, and every other row is unchanged.
+
 ## 0.2.5
 
 Second-opinion links draw as a band, and say who made them.

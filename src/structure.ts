@@ -443,7 +443,15 @@ export function detectStructure(oldRoot: Node, newRoot: Node, cfg: LanguageConfi
     const crossed = (p: [Entity, Entity]) => !!p[0].holder && reopens(cfg, p[0].holder.decl) && holders.get(p[0].holder) !== p[1].holder;
     const stay = ordered.map((p, i) => i).filter((i) => !crossed(ordered[i]!));
     const starts = stay.map((i) => ordered[i]![1].decl.node.startIndex);
-    const inOrder = longestInOrder(starts, keepWeights(starts, stay.map((i) => codeLines(ordered[i]![0].decl, cfg)), cfg.moveEditedFirst ? stay.map((i) => ordered[i]![0].text === ordered[i]![1].text) : undefined));
+    const inOrder = longestInOrder(
+      starts,
+      keepWeights(
+        starts,
+        stay.map((i) => codeLines(ordered[i]![0].decl, cfg)),
+        cfg.moveEditedFirst ? stay.map((i) => ordered[i]![0].text === ordered[i]![1].text) : undefined,
+        rule('RENAME_LOSES_TIES') ? stay.map((i) => ordered[i]![0].decl.name === ordered[i]![1].decl.name) : undefined
+      )
+    );
     const keep = new Set([...inOrder].map((k) => stay[k]!));
     for (const i of keep) keptInPlace.set(ordered[i]![0].decl.node.startIndex, ordered[i]![1].decl.node.startIndex);
     ordered.forEach(([a, b], i) => {
