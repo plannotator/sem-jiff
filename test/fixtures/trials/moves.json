@@ -276,10 +276,10 @@
   "old": "package org.koin.compose\n\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.ReadOnlyComposable\nimport androidx.compose.runtime.remember\nimport org.koin.core.Koin\n\nfun f() = 1\n",
   "new": "package org.koin.compose\n\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.remember\nimport androidx.compose.runtime.currentComposer\nimport org.koin.core.Koin\n\nfun f() = 1\n",
   "off": [
-   "moved 5-5 -> 4-4"
+   "movedWithEdit 4-4 -> 5-5"
   ],
   "on": {
-   "DROP_UNTOUCHED_MOVE": ["moved 5-5 -> 4-4"],
+   "DROP_UNTOUCHED_MOVE": ["movedWithEdit 4-4 -> 5-5"],
    "IMPORT_NO_RENAME": []
   }
  }

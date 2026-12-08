@@ -274,13 +274,20 @@ export function codeLines(d: Declaration, cfg: LanguageConfig): number {
  * plus a tie-breaking bonus for staying at the same position among the pairs.
  * With `unchanged`, an unchanged pair also wins a tie over an edited one, so of two
  * swapped declarations the edited one is called moved (see LanguageConfig.moveEditedFirst).
+ * With `sameName` (rule RENAME_LOSES_TIES), a pair under its own name wins a tie over a renamed one.
  */
-export function keepWeights(newStarts: number[], lines: number[], unchanged?: boolean[]): number[] {
+export function keepWeights(newStarts: number[], lines: number[], unchanged?: boolean[], sameName?: boolean[]): number[] {
   const rank = new Map([...newStarts].sort((a, b) => a - b).map((v, i) => [v, i]));
-  // Scaled so that all the bonuses together never outweigh one line.
+  // Scaled so that all the bonuses of one tier together never outweigh one step of the tier above (one line first).
   const scale = newStarts.length + 1;
-  if (unchanged) return newStarts.map((v, i) => lines[i]! * scale * scale + (unchanged[i] ? scale : 0) + (rank.get(v) === i ? 1 : 0));
-  return newStarts.map((v, i) => lines[i]! * scale + (rank.get(v) === i ? 1 : 0));
+  const pos = (v: number, i: number) => (rank.get(v) === i ? 1 : 0);
+  // With `sameName`, a pair under its own name wins a tie of lines over a pair matched as a rename: the rename is
+  // the weaker evidence that the declaration stayed (`alpha` moved down and renamed `first`, not `beta` and `gamma`
+  // moved up around it).
+  const named = (i: number) => (sameName?.[i] ? scale : 0);
+  const tier = sameName ? scale : 1;
+  if (unchanged) return newStarts.map((v, i) => lines[i]! * scale * scale * tier + (unchanged[i] ? scale * tier : 0) + named(i) + pos(v, i));
+  return newStarts.map((v, i) => lines[i]! * scale * tier + named(i) + pos(v, i));
 }
 
 /**
