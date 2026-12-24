@@ -25,5 +25,10 @@ export interface OperationSymbol {
  */
 export type DecidedBy = 'rules' | 'learned' | 'secondOpinion';
 
-/** An operation as semanticDiffFile returns it: Pierre's operation plus the optional symbol and, for an extract or inline, who decided it. */
-export type SemDiffOperation = SemanticDiffOperation & { symbol?: OperationSymbol; decidedBy?: DecidedBy };
+/** Pierre's operation with optional context for the reviewer. */
+export type SemDiffOperation = SemanticDiffOperation & {
+  symbol?: OperationSymbol;
+  decidedBy?: DecidedBy;
+  /** Why reviewSummary keeps a normally skimmable operation in the read group. */
+  reviewReason?: 'pythonKeywordParameter' | 'pythonDefinitionOrder';
+};

@@ -85,3 +85,44 @@ test('a kind the summary does not know is read, never skimmed', () => {
   assert.equal(s.skim.length, 0);
   assert.equal(s.lines.read, 2);
 });
+
+async function pythonSummary(before: string, after: string) {
+  const { semanticOperations } = await semanticDiffFile('python', before, after, 'example.py');
+  return reviewSummary(semanticOperations);
+}
+
+test('a Python parameter rename can break charge(amount=10) even when all local uses match', async () => {
+  for (const params of ['amount', 'amount: int', 'amount=10', '*, amount: int = 10', 'x, /, amount']) {
+    const before = `def charge(${params}):\n    fee = 2\n    net = amount - fee\n    return net * 2\n`;
+    const s = await pythonSummary(before, before.replaceAll('amount', 'value'));
+    assert.deepEqual(s.read.map((o) => o.type), ['renamed'], params);
+    assert.equal(s.read[0]?.reviewReason, 'pythonKeywordParameter');
+    assert.deepEqual(s.lines, { read: 4, skim: 0 });
+  }
+});
+
+test('swapping Python definitions changes which step() wins', async () => {
+  const a = 'def step():\n    return 2\n';
+  const b = 'def step():\n    return 3\n';
+  const s = await pythonSummary(a + '\n' + b, b + '\n' + a);
+  assert.deepEqual(s.read.map((o) => o.type), ['moved']);
+  assert.equal(s.read[0]?.reviewReason, 'pythonDefinitionOrder');
+  assert.deepEqual(s.lines, { read: 4, skim: 0 });
+});
+
+test('independent Python moves, formatting and internal renames stay skimmable', async () => {
+  const a = 'def charge(amount, /):\n    net = amount - 2\n    return net * 2\n';
+  const b = 'def step():\n    return 3\n';
+  const splat = 'def charge(*amounts):\n    return sum(amounts)\n';
+  for (const [before, after, kind] of [
+    [splat, splat.replaceAll('amounts', 'values'), 'renamed'],
+    [a, a.replaceAll('amount', 'value'), 'renamed'],
+    [a, a.replaceAll('net', 'total'), 'renamed'],
+    [a, a.replace(' = ', '='), 'reformatted'],
+    [a + '\n' + b, b + '\n' + a, 'moved'],
+  ] as const) {
+    const s = await pythonSummary(before, after);
+    assert.deepEqual(s.skim.map((o) => o.type), [kind]);
+    assert.equal(s.read.length, 0);
+  }
+});

@@ -11,6 +11,7 @@
 import type { Node } from 'web-tree-sitter';
 import { brokenTree, isComment, type Declaration, type LanguageConfig } from './parse.ts';
 import { rule, trial } from './runtime.ts';
+import type { SemDiffOperation } from './symbol-types.ts';
 import type {
   SemanticDiffFold,
   SemanticDiffLinePair,
@@ -38,7 +39,7 @@ interface Entity {
 }
 
 export interface StructureResult {
-  operations: SemanticDiffOperation[];
+  operations: SemDiffOperation[];
   folds: SemanticDiffFold[];
   /** Old-side lines (doc comments included) of every declaration paired across versions. */
   paired: Array<{ start: number; end: number }>;
@@ -427,7 +428,7 @@ export function detectStructure(oldRoot: Node, newRoot: Node, cfg: LanguageConfi
     }
   }
 
-  const operations: SemanticDiffOperation[] = [];
+  const operations: SemDiffOperation[] = [];
   const folds: SemanticDiffFold[] = [];
 
   // Moves: within each container, keep the longest run that stayed in order.
@@ -464,9 +465,12 @@ export function detectStructure(oldRoot: Node, newRoot: Node, cfg: LanguageConfi
       const da = docStart(na, cfg);
       const db = docStart(nb, cfg);
       const same = a.seq === b.seq && docText(na, da, cfg) === docText(nb, db, cfg);
+      // The key includes the occurrence number within this scope. The last Python definition wins.
+      const rebound = same && cfg.id === 'python' && a.decl.kind === 'function_definition' && a.key !== b.key;
       const pair: SemanticDiffLinePair = { old: { start: da, end: declEnd(a.decl) }, new: { start: db, end: declEnd(b.decl) } };
       const index = operations.push({
         type: same ? 'moved' : 'movedWithEdit',
+        ...(rebound ? { reviewReason: 'pythonDefinitionOrder' } : {}),
         spans: [
           {
             role: 'root',
@@ -745,7 +749,10 @@ export function detectStructure(oldRoot: Node, newRoot: Node, cfg: LanguageConfi
     }
     lines.old.sort((x, y) => x.start - y.start);
     lines.new.sort((x, y) => x.start - y.start);
-    operations.push({ type: 'renamed', spans, lines });
+    const keyword = cfg.id === 'python' && names.some((name) =>
+      kept.get(name)!.some(([o, n]) => pythonKeywordParameter(o) || pythonKeywordParameter(n))
+    );
+    operations.push({ type: 'renamed', spans, lines, ...(keyword ? { reviewReason: 'pythonKeywordParameter' } : {}) });
   }
 
   // Formatting only: same tokens, same comments, different text.
@@ -851,6 +858,15 @@ function kindOf(n: Node): 'binding' | 'member' | 'type' {
 
 /** Identifiers that are both a variable and an object key. */
 const SHORTHAND = new Set(['shorthand_property_identifier', 'shorthand_property_identifier_pattern', 'shorthand_field_identifier']);
+
+/** A Python caller can use this parameter name unless it precedes / or belongs to *args or **kwargs. */
+function pythonKeywordParameter(id: Node): boolean {
+  let list = id.parent;
+  // The binding starts the wrapper. Names in a type or default value are references.
+  if (list && /^(typed_parameter|default_parameter|typed_default_parameter)$/.test(list.type) && list.startIndex === id.startIndex) list = list.parent;
+  if (!list || (list.type !== 'parameters' && list.type !== 'lambda_parameters')) return false;
+  return !list.namedChildren.some((n) => n?.type === 'positional_separator' && n.startIndex > id.startIndex);
+}
 
 /** The identifier is the name being declared (a variable, parameter, function, field, type...). */
 const DECLARING_PARENT = /(declaration|declarator|definition|parameter|specifier|signature|_spec|_clause|_item|_variant|enum_assignment)$/;

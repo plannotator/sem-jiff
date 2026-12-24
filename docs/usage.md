@@ -13,8 +13,11 @@ pass did (`ok`, `failed` or `skipped`, with the reason and time taken).
 
 For an "edits only" view, `reviewSummary(semanticOperations)` splits the operations into `read`
 (edited, added, deleted, moved with edits) and `skim` (moved, renamed, reordered, reformatted, extracted,
-inlined), with counts and line totals for a header such as "1 edit, 4 skimmable". Collapse the `skim`
-group; don't remove it from view: a wrong label must not be able to hide a real edit.
+inlined), with counts and line totals. An operation with a `reviewReason` goes into `read` while
+keeping its original type. In Python, renaming a parameter that callers can pass by keyword
+(`pythonKeywordParameter`) can break callers. Moving a function past another definition of the
+same name in its scope (`pythonDefinitionOrder`) can change which definition wins.
+Keep the `skim` group available even when collapsed. A wrong label can hide a real edit.
 
 Without `timeBudgetMs`, the same two texts always give the same result, on any machine and
 under any load. Costly line diffs are cut short by a count of work done, not by the clock
